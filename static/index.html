@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fast Delivery Siberia — planner</title>
+<title>Fast Delivery Siberia — планировщик</title>
 <style>
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
   fieldset { margin: 1rem 0; } label { display: block; margin: .5rem 0 .2rem; }
@@ -16,23 +16,23 @@
 </style>
 </head>
 <body>
-<h1>Delivery planner <small>v0.2</small></h1>
+<h1>Планировщик доставки <small>v0.2</small></h1>
 
 <fieldset>
-  <legend>1. Import (L01)</legend>
-  <label>orders.csv <code>order_id,weight_kg</code></label>
+  <legend>1. Импорт данных (L01)</legend>
+  <label>orders.csv — заказы <code>order_id,weight_kg</code></label>
   <input type="file" id="orders" accept=".csv">
-  <label>vehicles.csv <code>vehicle_id,capacity_kg</code></label>
+  <label>vehicles.csv — машины <code>vehicle_id,capacity_kg</code></label>
   <input type="file" id="vehicles" accept=".csv">
-  <label>distance matrix (optional)</label>
+  <label>матрица расстояний (необязательно)</label>
   <input type="file" id="matrix" accept=".csv">
-  <p><button id="btnImport">Import</button></p>
+  <p><button id="btnImport">Импортировать</button></p>
 </fieldset>
 
 <fieldset>
-  <legend>2. Allocate (L02) and export (L04)</legend>
-  <button id="btnCalc" disabled>Calculate</button>
-  <a id="dl" class="hidden" href="#">Download unassigned_orders.csv</a>
+  <legend>2. Расчёт (L02) и выгрузка (L04)</legend>
+  <button id="btnCalc" disabled>Рассчитать</button>
+  <a id="dl" class="hidden" href="#">Скачать unassigned_orders.csv</a>
 </fieldset>
 
 <div id="msg" class="hidden"></div>
@@ -42,13 +42,15 @@
 let sid = null;
 const $ = id => document.getElementById(id);
 
+const STATUS_RU = { assigned: "назначен", unassigned: "не распределён" };
+
 function show(kind, text, list) {
   const m = $("msg");
   m.className = kind; m.textContent = text;
   if (list && list.length) {
     const ul = document.createElement("ul");
     list.forEach(e => { const li = document.createElement("li");
-      li.textContent = (e.row ? "row " + e.row + ", " : "") + (e.field ? e.field + ": " : "") + e.message;
+      li.textContent = (e.row ? "строка " + e.row + ", " : "") + (e.field ? e.field + ": " : "") + e.message;
       ul.appendChild(li); });
     m.appendChild(ul);
   }
@@ -71,26 +73,26 @@ async function readFile(id) {
 $("btnImport").onclick = async () => {
   $("out").replaceChildren(); $("dl").className = "hidden"; $("btnCalc").disabled = true; sid = null;
   const orders_csv = await readFile("orders"), vehicles_csv = await readFile("vehicles");
-  if (!orders_csv || !vehicles_csv) return show("err", "Choose orders.csv and vehicles.csv first.");
+  if (!orders_csv || !vehicles_csv) return show("err", "Сначала выберите файлы orders.csv и vehicles.csv.");
   const res = await fetch("/api/v1/planning-sessions/import", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({orders_csv, vehicles_csv, matrix_csv: await readFile("matrix")})
   });
   const data = await res.json();
-  if (!res.ok) return show("err", data.message || "Import failed", data.errors);
+  if (!res.ok) return show("err", data.message || "Ошибка импорта", data.errors);
   sid = data.planning_session_id; $("btnCalc").disabled = false;
-  show("ok", `Imported ${data.orders} orders and ${data.vehicles} vehicles. Ready to calculate.`);
+  show("ok", `Импортировано заказов: ${data.orders}, машин: ${data.vehicles}. Готово к расчёту.`);
 };
 
 $("btnCalc").onclick = async () => {
   const res = await fetch(`/api/v1/planning-sessions/${sid}/calculate`, {method: "POST"});
   const d = await res.json();
   if (!res.ok) return show("err", d.message, d.errors);
-  show("ok", `Assigned share: ${d.assigned_share} (${Math.round(d.assigned_share * 100)}%)`);
+  show("ok", `Доля назначенных заказов: ${d.assigned_share} (${Math.round(d.assigned_share * 100)}%)`);
   const out = $("out"); out.replaceChildren();
-  out.append(table(["order_id", "weight_kg", "vehicle_id", "status", "reason"],
-    d.assignments.map(a => [a.order_id, a.weight_kg, a.vehicle_id, a.status, a.reason])));
-  out.append(table(["vehicle_id", "capacity_kg", "load_kg", "route", "distance_km"],
+  out.append(table(["Заказ", "Вес, кг", "Машина", "Статус", "Причина"],
+    d.assignments.map(a => [a.order_id, a.weight_kg, a.vehicle_id, STATUS_RU[a.status] ?? a.status, a.reason])));
+  out.append(table(["Машина", "Вместимость, кг", "Загрузка, кг", "Маршрут", "Расстояние, км"],
     d.vehicles.map(v => [v.vehicle_id, v.capacity_kg, v.load_kg, v.route ? v.route.join(" → ") : "", v.distance_km])));
   const dl = $("dl"); dl.href = `/api/v1/planning-sessions/${sid}/unassigned.csv`; dl.className = "";
 };
