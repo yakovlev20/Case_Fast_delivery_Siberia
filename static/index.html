@@ -118,7 +118,7 @@ function summaryCards(d) {
   cards.className = "cards";
   const assigned = d.assignments.filter(a => a.status === "assigned").length;
   const items = [
-    [`${d.orders.length ?? assigned}/${d.assignments.length}`, "заказов назначено"],
+    [`${assigned}/${d.assignments.length}`, "заказов назначено"],
     [`${Math.round(d.assigned_share * 100)} %`, "доля назначенных"],
     [d.vehicles.length, "машин в плане"],
   ];
